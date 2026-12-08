@@ -1,7 +1,4 @@
-<div align="center">
 
-<img src="./assets/banner.jpg" alt="the-rag-skill banner" width="100%" />
-<img width="3061" height="1312" alt="Gemini_Generated_Image_52e7rh52e7rh52e7" src="https://github.com/user-attachments/assets/1c3b2772-30a6-4b4f-a771-a9e560b11878" />
 
 # 🧠 the-rag-skill
 
