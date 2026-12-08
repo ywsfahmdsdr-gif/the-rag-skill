@@ -1,0 +1,17 @@
+{
+  "version": "1.0",
+  "chunks": [
+    {
+      "id": "example-topic",
+      "topic": "Example Topic",
+      "tags": ["example", "starter"],
+      "summary": "Concise verified summary under 200 words.",
+      "key_facts": [
+        "Key verified fact 1",
+        "Key verified fact 2"
+      ],
+      "source_url": "https://example.org/verified-source",
+      "updated_at": "2026-01-01T00:00:00Z"
+    }
+  ]
+}
