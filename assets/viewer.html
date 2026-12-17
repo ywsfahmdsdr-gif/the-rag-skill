@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>the-rag-skill — Interactive Knowledge Map</title>
+<style>
+  :root {
+    --bg: #0b101b;
+    --panel: #0f172a;
+    --panel-2: #111c33;
+    --border: #1e293b;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --cyan: #22d3ee;
+    --emerald: #34d399;
+    --violet: #a78bfa;
+    --amber: #f59e0b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    z-index: 10;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
+    font-size: 16px;
+    letter-spacing: -0.3px;
+  }
+  .brand-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--cyan), var(--emerald));
+    box-shadow: 0 0 10px var(--cyan);
+  }
+  .search-wrap {
+    flex: 1;
+    min-width: 200px;
+    max-width: 380px;
+    position: relative;
+  }
+  .search-wrap input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    outline: none;
+  }
+  .search-wrap input:focus { border-color: var(--cyan); }
+  .stats {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+  }
+  .pill {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    padding: 5px 10px;
+    border-radius: 999px;
+    color: var(--muted);
+  }
+  .pill strong { color: var(--cyan); }
+  .btn {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 11px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  .btn:hover { border-color: var(--cyan); background: #16233d; }
+  .btn-primary {
+    background: linear-gradient(135deg, #0891b2, #059669);
+    border: none;
+    color: #fff;
+  }
+  main {
+    flex: 1;
+    display: flex;
+    position: relative;
+    overflow: hidden;
+  }
+  #canvas-wrap {
+    flex: 1;
+    position: relative;
+    background:
+      radial-gradient(circle at 25% 30%, rgba(34, 211, 238, 0.07), transparent 45%),
+      radial-gradient(circle at 80% 70%, rgba(52, 211, 153, 0.06), transparent 45%),
+      var(--bg);
+    cursor: grab;
+  }
+  #canvas-wrap:active { cursor: grabbing; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .zoom-controls {
+    position: absolute;
+    left: 16px;
+    bottom: 16px;
+    display: flex;
+    gap: 6px;
+  }
+  .legend {
+    position: absolute;
+    left: 16px;
+    top: 14px;
+    display: flex;
+    gap: 12px;
+    font-size: 11px;
+    color: var(--muted);
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid var(--border);
+    padding: 6px 10px;
+    border-radius: 8px;
+    pointer-events: none;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  aside {
+    width: 360px;
+    max-width: 90vw;
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    padding: 18px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  aside h2 { font-size: 17px; line-height: 1.35; color: #f8fafc; }
+  .meta { font-size: 11px; font-family: ui-monospace, Menlo, monospace; color: var(--muted); }
+  .summary { font-size: 13.5px; line-height: 1.6; color: #cbd5e1; }
+  .facts { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+  .facts li {
+    font-size: 13px;
+    line-height: 1.45;
+    padding: 8px 10px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag {
+    font-size: 11px;
+    font-family: ui-monospace, Menlo, monospace;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: rgba(34, 211, 238, 0.1);
+    border: 1px solid rgba(34, 211, 238, 0.3);
+    color: var(--cyan);
+    cursor: pointer;
+  }
+  .tag:hover { background: rgba(34, 211, 238, 0.22); }
+  .source-link {
+    display: inline-block;
+    text-decoration: none;
+    color: var(--emerald);
+    font-size: 12.5px;
+    font-weight: 600;
+    word-break: break-all;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(52, 211, 153, 0.08);
+    border: 1px solid rgba(52, 211, 153, 0.25);
+  }
+  .source-link:hover { background: rgba(52, 211, 153, 0.16); }
+  .empty-state {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    text-align: center;
+    padding: 24px;
+    background: rgba(11, 16, 27, 0.9);
+  }
+  .hidden { display: none !important; }
+  @media (max-width: 820px) {
+    main { flex-direction: column; }
+    aside { width: 100%; height: 42%; border-left: none; border-top: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="brand-dot"></span><span>the-rag-skill Map</span></div>
+  <div class="search-wrap">
+    <input id="search" type="search" placeholder="Search topics, facts, or tags..." />
+  </div>
+  <div class="stats">
+    <span class="pill">Chunks: <strong id="stat-chunks">0</strong></span>
+    <span class="pill">Tags: <strong id="stat-tags">0</strong></span>
+    <span class="pill">Size: <strong id="stat-size">0 KB</strong></span>
+  </div>
+  <label class="btn btn-primary" for="file-input">Load index.json</label>
+  <input id="file-input" type="file" accept=".json,application/json" class="hidden" />
+</header>
+
+<main>
+  <div id="canvas-wrap">
+    <canvas id="graph"></canvas>
+    <div class="legend">
+      <span><i class="dot" style="background:#a78bfa"></i> Core</span>
+      <span><i class="dot" style="background:#22d3ee"></i> Tag Hub</span>
+      <span><i class="dot" style="background:#34d399"></i> Knowledge Chunk</span>
+    </div>
+    <div class="zoom-controls">
+      <button class="btn" id="zoom-in">+</button>
+      <button class="btn" id="zoom-out">-</button>
+      <button class="btn" id="zoom-reset">Reset View</button>
+    </div>
+    <div id="empty-state" class="empty-state hidden">
+      <h3>Drop <code>rag/index.json</code> here or click "Load index.json"</h3>
+      <p style="color:#94a3b8;font-size:13px;max-width:420px;">
+        Works 100% offline in any browser. Or run <code>python scripts/rag_manager.py export-html</code> to bake your data directly into a single clickable <code>graph.html</code>.
+      </p>
+    </div>
+  </div>
+  <aside id="inspector">
+    <h2>Interactive Knowledge Map</h2>
+    <p class="summary">Click any node in the graph to inspect its summary, key facts, tags, and verified source URL. Drag nodes to rearrange, scroll to zoom, or type above to filter.</p>
+  </aside>
+</main>
+
+<script>
+window.__EMBEDDED_RAG__ = /*__RAG_DATA_PLACEHOLDER__*/null;
+
+(function () {
+  const canvas = document.getElementById('graph');
+  const wrap = document.getElementById('canvas-wrap');
+  const ctx = canvas.getContext('2d');
+  const inspector = document.getElementById('inspector');
+  const searchEl = document.getElementById('search');
+  const emptyState = document.getElementById('empty-state');
+
+  let nodes = [];
+  let edges = [];
+  let ragData = null;
+  let selectedNode = null;
+  let hoveredNode = null;
+  let draggedNode = null;
+  let isPanning = false;
+  let panStart = { x: 0, y: 0 };
+  let camera = { x: 0, y: 0, zoom: 1 };
+  let searchQuery = '';
+
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = wrap.clientWidth * dpr;
+    canvas.height = wrap.clientHeight * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function buildGraph(data) {
+    ragData = data;
+    const chunks = data.chunks || [];
+    const bytes = new Blob([JSON.stringify(data)]).size;
+    document.getElementById('stat-chunks').textContent = chunks.length;
+    document.getElementById('stat-size').textContent = (bytes / 1024).toFixed(1) + ' KB';
+
+    nodes = [];
+    edges = [];
+
+    if (!chunks.length) {
+      emptyState.classList.remove('hidden');
+      document.getElementById('stat-tags').textContent = '0';
+      return;
+    }
+    emptyState.classList.add('hidden');
+
+    const root = { id: '__core__', label: 'RAG Core', type: 'core', x: 0, y: 0, vx: 0, vy: 0, r: 22, color: '#a78bfa' };
+    nodes.push(root);
+
+    // Pick primary tag hubs (tags appearing most frequently, max 14 hubs to keep graph clean)
+    const tagCounts = new Map();
+    for (const ch of chunks) {
+      for (const t of (ch.tags || [])) tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
+    }
+    document.getElementById('stat-tags').textContent = tagCounts.size;
+
+    const hubTags = [...tagCounts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, Math.min(14, tagCounts.size))
+      .map(([t]) => t);
+
+    const hubMap = new Map();
+    hubTags.forEach((tag, i) => {
+      const angle = (i / Math.max(1, hubTags.length)) * Math.PI * 2;
+      const dist = 165;
+      const hub = {
+        id: 'tag:' + tag,
+        label: '#' + tag,
+        tag,
+        type: 'tag',
+        x: Math.cos(angle) * dist,
+        y: Math.sin(angle) * dist,
+        vx: 0, vy: 0,
+        r: 13,
+        color: '#22d3ee',
+        count: tagCounts.get(tag)
+      };
+      nodes.push(hub);
+      hubMap.set(tag, hub);
+      edges.push({ a: root, b: hub });
+    });
+
+    chunks.forEach((ch, i) => {
+      const angle = (i / Math.max(1, chunks.length)) * Math.PI * 2;
+      const dist = 300 + (i % 3) * 35;
+      const node = {
+        id: ch.id,
+        label: ch.topic,
+        type: 'chunk',
+        chunk: ch,
+        x: Math.cos(angle) * dist,
+        y: Math.sin(angle) * dist,
+        vx: 0, vy: 0,
+        r: 10,
+        color: '#34d399'
+      };
+      nodes.push(node);
+
+      let linked = false;
+      for (const t of (ch.tags || [])) {
+        if (hubMap.has(t)) {
+          edges.push({ a: hubMap.get(t), b: node });
+          linked = true;
+        }
+      }
+      if (!linked) edges.push({ a: root, b: node });
+    });
+
+    camera = { x: wrap.clientWidth / 2, y: wrap.clientHeight / 2, zoom: Math.min(1, wrap.clientWidth / 900) };
+  }
+
+  function stepPhysics() {
+    if (!nodes.length) return;
+    const repulsion = 2400;
+    for (let i = 0; i < nodes.length; i++) {
+      const n1 = nodes[i];
+      for (let j = i + 1; j < nodes.length; j++) {
+        const n2 = nodes[j];
+        const dx = n1.x - n2.x;
+        const dy = n1.y - n2.y;
+        const distSq = dx * dx + dy * dy + 40;
+        const force = repulsion / distSq;
+        const dist = Math.sqrt(distSq);
+        const fx = (dx / dist) * force;
+        const fy = (dy / dist) * force;
+        n1.vx += fx; n1.vy += fy;
+        n2.vx -= fx; n2.vy -= fy;
+      }
+    }
+    for (const e of edges) {
+      const dx = e.b.x - e.a.x;
+      const dy = e.b.y - e.a.y;
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      const target = e.a.type === 'core' ? 155 : 115;
+      const pull = (dist - target) * 0.018;
+      const fx = (dx / dist) * pull;
+      const fy = (dy / dist) * pull;
+      e.a.vx += fx; e.a.vy += fy;
+      e.b.vx -= fx; e.b.vy -= fy;
+    }
+    for (const n of nodes) {
+      if (n === draggedNode) continue;
+      n.vx = (n.vx - n.x * 0.002) * 0.82;
+      n.vy = (n.vy - n.y * 0.002) * 0.82;
+      n.x += n.vx;
+      n.y += n.vy;
+    }
+  }
+
+  function matchesSearch(node) {
+    if (!searchQuery) return true;
+    if (node.type === 'core') return false;
+    if (node.type === 'tag') return node.tag.toLowerCase().includes(searchQuery);
+    const ch = node.chunk;
+    return (
+      ch.id.toLowerCase().includes(searchQuery) ||
+      ch.topic.toLowerCase().includes(searchQuery) ||
+      (ch.summary || '').toLowerCase().includes(searchQuery) ||
+      (ch.tags || []).some(t => t.toLowerCase().includes(searchQuery)) ||
+      (ch.key_facts || []).some(f => f.toLowerCase().includes(searchQuery))
+    );
+  }
+
+  function draw() {
+    stepPhysics();
+    const w = wrap.clientWidth;
+    const h = wrap.clientHeight;
+    ctx.clearRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.translate(camera.x, camera.y);
+    ctx.scale(camera.zoom, camera.zoom);
+
+    for (const e of edges) {
+      const active = !searchQuery || matchesSearch(e.a) || matchesSearch(e.b);
+      const isSelected = selectedNode && (e.a === selectedNode || e.b === selectedNode);
+      ctx.beginPath();
+      ctx.moveTo(e.a.x, e.a.y);
+      ctx.lineTo(e.b.x, e.b.y);
+      ctx.strokeStyle = isSelected ? 'rgba(34,211,238,0.85)' : active ? 'rgba(148,163,184,0.22)' : 'rgba(148,163,184,0.05)';
+      ctx.lineWidth = isSelected ? 2.2 : 1.1;
+      ctx.stroke();
+    }
+
+    for (const n of nodes) {
+      const match = matchesSearch(n);
+      const alpha = !searchQuery || match || n === selectedNode ? 1 : 0.16;
+      ctx.globalAlpha = alpha;
+
+      if (n === selectedNode || n === hoveredNode) {
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.r + 6, 0, Math.PI * 2);
+        ctx.fillStyle = n.color + '33';
+        ctx.fill();
+      }
+
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+      ctx.fillStyle = n.color;
+      ctx.fill();
+      ctx.lineWidth = n === selectedNode ? 2.5 : 1.2;
+      ctx.strokeStyle = n === selectedNode ? '#ffffff' : '#0b101b';
+      ctx.stroke();
+
+      if (camera.zoom > 0.55 || n.type !== 'chunk' || match && searchQuery || n === hoveredNode || n === selectedNode) {
+        ctx.font = n.type === 'core' ? '700 12px system-ui' : n.type === 'tag' ? '600 11px ui-monospace, monospace' : '500 11px system-ui';
+        ctx.fillStyle = '#e2e8f0';
+        ctx.textAlign = 'center';
+        const label = n.label.length > 26 ? n.label.slice(0, 24) + '…' : n.label;
+        ctx.fillText(label, n.x, n.y + n.r + 14);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.restore();
+    requestAnimationFrame(draw);
+  }
+
+  function screenToWorld(sx, sy) {
+    return {
+      x: (sx - camera.x) / camera.zoom,
+      y: (sy - camera.y) / camera.zoom
+    };
+  }
+
+  function findNodeAt(sx, sy) {
+    const p = screenToWorld(sx, sy);
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const n = nodes[i];
+      const dx = p.x - n.x;
+      const dy = p.y - n.y;
+      if (dx * dx + dy * dy <= (n.r + 6) * (n.r + 6)) return n;
+    }
+    return null;
+  }
+
+  function renderInspector(node) {
+    if (!node) return;
+    if (node.type === 'core') {
+      inspector.innerHTML = `
+        <h2>RAG Knowledge Core</h2>
+        <div class="meta">version: ${(ragData && ragData.version) || '1.0'} • ${(ragData && ragData.chunks ? ragData.chunks.length : 0)} chunks</div>
+        <p class="summary">Central hub connecting all tag clusters and knowledge chunks. Click any green chunk node to read its verified facts and source URL.</p>
+      `;
+      return;
+    }
+    if (node.type === 'tag') {
+      const related = (ragData.chunks || []).filter(c => (c.tags || []).includes(node.tag));
+      inspector.innerHTML = `
+        <h2>Tag: #${node.tag}</h2>
+        <div class="meta">${related.length} linked chunk(s)</div>
+        <ul class="facts">${related.map(c => `<li style="cursor:pointer" data-cid="${c.id}"><strong>${c.topic}</strong><br><span class="meta">${c.id}</span></li>`).join('')}</ul>
+      `;
+      inspector.querySelectorAll('[data-cid]').forEach(el => {
+        el.onclick = () => {
+          const target = nodes.find(n => n.id === el.dataset.cid);
+          if (target) { selectedNode = target; renderInspector(target); }
+        };
+      });
+      return;
+    }
+    const ch = node.chunk;
+    inspector.innerHTML = `
+      <h2>${ch.topic}</h2>
+      <div class="meta">id: ${ch.id} • updated: ${ch.updated_at || 'n/a'}</div>
+      <p class="summary">${ch.summary || ''}</p>
+      <div class="tags">${(ch.tags || []).map(t => `<span class="tag" data-tag="${t}">#${t}</span>`).join('')}</div>
+      <ul class="facts">${(ch.key_facts || []).map(f => `<li>${f}</li>`).join('')}</ul>
+      ${ch.source_url ? `<a class="source-link" href="${ch.source_url}" target="_blank" rel="noopener noreferrer">Source: ${ch.source_url}</a>` : ''}
+    `;
+    inspector.querySelectorAll('.tag').forEach(el => {
+      el.onclick = () => {
+        searchEl.value = el.dataset.tag;
+        searchQuery = el.dataset.tag.toLowerCase();
+      };
+    });
+  }
+
+  canvas.addEventListener('mousedown', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    const hit = findNodeAt(sx, sy);
+    if (hit) {
+      draggedNode = hit;
+      selectedNode = hit;
+      renderInspector(hit);
+    } else {
+      isPanning = true;
+      panStart = { x: e.clientX - camera.x, y: e.clientY - camera.y };
+    }
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    if (draggedNode) {
+      const p = screenToWorld(sx, sy);
+      draggedNode.x = p.x;
+      draggedNode.y = p.y;
+      draggedNode.vx = 0;
+      draggedNode.vy = 0;
+    } else if (isPanning) {
+      camera.x = e.clientX - panStart.x;
+      camera.y = e.clientY - panStart.y;
+    } else {
+      hoveredNode = findNodeAt(sx, sy);
+      wrap.style.cursor = hoveredNode ? 'pointer' : 'grab';
+    }
+  });
+
+  window.addEventListener('mouseup', () => {
+    draggedNode = null;
+    isPanning = false;
+  });
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    camera.x = sx - (sx - camera.x) * factor;
+    camera.y = sy - (sy - camera.y) * factor;
+    camera.zoom = Math.max(0.25, Math.min(3.5, camera.zoom * factor));
+  }, { passive: false });
+
+  document.getElementById('zoom-in').onclick = () => { camera.zoom = Math.min(3.5, camera.zoom * 1.2); };
+  document.getElementById('zoom-out').onclick = () => { camera.zoom = Math.max(0.25, camera.zoom * 0.82); };
+  document.getElementById('zoom-reset').onclick = () => {
+    camera = { x: wrap.clientWidth / 2, y: wrap.clientHeight / 2, zoom: Math.min(1, wrap.clientWidth / 900) };
+  };
+
+  searchEl.addEventListener('input', (e) => {
+    searchQuery = e.target.value.trim().toLowerCase();
+  });
+
+  function loadFile(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        buildGraph(JSON.parse(reader.result));
+      } catch (err) {
+        alert('Invalid JSON file: ' + err.message);
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  document.getElementById('file-input').addEventListener('change', (e) => {
+    if (e.target.files[0]) loadFile(e.target.files[0]);
+  });
+  wrap.addEventListener('dragover', (e) => e.preventDefault());
+  wrap.addEventListener('drop', (e) => {
+    e.preventDefault();
+    if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+  });
+
+  async function init() {
+    if (window.__EMBEDDED_RAG__) {
+      buildGraph(window.__EMBEDDED_RAG__);
+      return;
+    }
+    for (const url of ['./index.json', './rag/index.json', '../rag/index.json']) {
+      try {
+        const res = await fetch(url);
+        if (res.ok) {
+          buildGraph(await res.json());
+          return;
+        }
+      } catch (_) {}
+    }
+    emptyState.classList.remove('hidden');
+  }
+
+  init();
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>

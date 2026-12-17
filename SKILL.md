@@ -1,55 +1,49 @@
 ---
 name: the-rag-skill
-description: Language-agnostic skill to build, maintain, and continuously grow a structured local RAG (Retrieval-Augmented Generation) knowledge base and mind map from research in any programming language or stack (Web/JS/TS, Python, Godot, C#, Go, etc.). Use whenever the user asks to create a RAG, turn research or web searches into a reusable knowledge base, update or expand an existing RAG file, or build an app with an auto-growing local knowledge store.
+description: Language-agnostic Advanced RAG skill to build, maintain, hybrid-search (BM25 + 3-gram + RRF), evaluate (Recall@K), visualize as an interactive web knowledge map, and continuously grow a structured local RAG knowledge base and mind map from research in any programming language or stack. Use whenever the user asks to create a RAG, upgrade a RAG to Advanced RAG, turn research into a reusable knowledge base, evaluate RAG accuracy, or build an interactive RAG map.
 ---
-# The RAG Skill (Language-Agnostic)
+# The RAG Skill (Language-Agnostic • Advanced RAG)
 
-Build and incrementally grow a lightweight, universal local RAG knowledge base and mind map using standard JSON and Markdown so it works seamlessly in any programming language, browser app, game engine, or AI agent workflow.
+Build, hybrid-search, evaluate, visualize, and incrementally grow a lightweight, zero-dependency **Advanced RAG** knowledge base and interactive mind map using portable JSON, Markdown, and offline HTML.
 
 ## When to Use
 
-- The user asks to build a RAG knowledge base for any project (web app, browser site, game, CLI, or study guide) in any language.
-- The user wants research or web search findings saved into a persistent, searchable knowledge store.
-- The user wants an existing RAG file expanded automatically with new verified information over time.
+- The user asks to build or upgrade a RAG knowledge base (web app, EXE, CLI, game, or AI agent) in any language.
+- The user wants research findings saved into a persistent store with source citations (`source_url`).
+- The user needs **Advanced RAG** retrieval (BM25 + 3-gram fuzzy matching + Reciprocal Rank Fusion + Top-K reranking + Recall@K evaluation) without heavy vector-database infrastructure.
+- The user wants an interactive visual knowledge map (`rag/graph.html`).
 
-## Universal Data Format (Works in Every Language)
+## Universal Data Format
 
-Store knowledge in two plain, portable files readable by any runtime (JavaScript/TypeScript, Python, GDScript, C#, Go, Rust, or pure browser `fetch()`):
-
-- `rag/index.json`: Master JSON array of compact chunks (`id`, `topic`, `tags`, `summary`, `key_facts`, `source_url`, `updated_at`).
-- `rag/mindmap.md`: Compact Markdown map linking each topic and tags to its chunk `id`, letting an agent or app locate relevant chunks without loading the whole store.
+- `rag/index.json`: Master JSON array of focused chunks (`id`, `topic`, `tags`, `summary`, `key_facts`, `source_url`, `updated_at`).
+- `rag/mindmap.md`: Compact Markdown index linking every topic and tag to its chunk `id`.
+- `rag/graph.html`: Standalone interactive HTML Knowledge Map exported from `assets/viewer.html`.
 
 ## Steps
 
-1. Initialize the universal RAG files if they do not exist yet:
+1. Initialize or Load the RAG Store:
 
-   - Create `rag/index.json` (with `{"version":"1.0","chunks":[]}`) and `rag/mindmap.md`.
-   - Use whatever language the current project already uses (for example, `scripts/rag_manager.js` for Web/Node, `scripts/rag_manager.py` for Python, or direct JSON/Markdown editing in any stack).
+   - Run `python scripts/rag_manager.py --path rag init` (or use `scripts/rag_manager.js` in JS/TS).
 
-2. Research and verify new information before storing it:
+2. Chunk and Merge Cleanly (Deduplicate by Topic):
 
-   - Gather facts only from reliable, public, legal, and relevant sources.
-   - Distill each finding into small, focused chunks (one concept or subtopic per chunk, under 200 words) instead of dumping raw pages.
+   - Distill findings into focused chunks (under 200 words, one concept per chunk) with `source_url` and `updated_at`.
+   - Upsert via `rag_manager.py upsert` so matching `id` or `topic` updates in place instead of creating duplicates.
 
-3. Merge and grow the RAG cleanly (never overwrite valid history):
+3. Retrieve Using Advanced Hybrid Search & Reranking:
 
-   - Check `rag/index.json` for an existing chunk matching the same `id` or `topic`.
-   - If a match exists, update its `key_facts`, `source_url`, and `updated_at` in place to prevent duplicates.
-   - If the topic is new, append a new chunk with a clean kebab-case `id` and search `tags`.
-   - Regenerate `rag/mindmap.md` so every chunk in `rag/index.json` appears in the map.
+   - Run `python scripts/rag_manager.py --path rag search "<query>" --top-k 5` (optionally `--tag <tag>`).
+   - Multi-part queries are automatically split, scored with field-weighted **BM25 + 3-gram fuzzy similarity**, and fused via **Reciprocal Rank Fusion (RRF)** so only the highest-signal Top-K chunks enter the LLM context.
 
-4. Retrieve efficiently in any runtime:
+4. Evaluate Retrieval Accuracy (`eval`):
 
-   - For AI agents: read `rag/mindmap.md` first, then load only the matching chunk IDs from `rag/index.json` to save tokens.
-   - For browser/web/game apps: load `rag/index.json` once (or cache in `localStorage`/`IndexedDB`) and filter chunks by keyword/tag match offline with zero backend required.
+   - Run `python scripts/rag_manager.py --path rag eval --spec eval_qa.json --top-k 3` to measure exact `Recall@K` before shipping.
 
-5. Validate after every update:
+5. Export the Interactive Map and Validate:
 
-   - Confirm `rag/index.json` is valid JSON with zero duplicate IDs and every entry includes `source_url` and `updated_at`.
-   - Confirm every chunk `id` in `rag/index.json` is listed in `rag/mindmap.md`.
+   - Run `python scripts/rag_manager.py --path rag export-html` and `validate` after updates.
 
 ## Gotchas
 
-- Never tie the RAG format to a specific language or database engine; keep `rag/index.json` and `rag/mindmap.md` plain and portable.
-- Do not dump entire raw web pages into chunks; keep each chunk concise so both token cost and browser load time stay tiny.
-- Always deduplicate by topic before appending, and never store API keys, passwords, or private credentials inside RAG files.
+- Keep chunks concise (< 200 words) with strong `tags`; bloated chunks hurt both BM25 precision and token budget.
+- Never store API keys, passwords, or private credentials inside `rag/index.json`.
